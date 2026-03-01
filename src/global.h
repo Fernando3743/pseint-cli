@@ -21,6 +21,7 @@ extern bool for_pseint_terminal; // habilita algunas secuencias de escape adicio
 extern bool with_io_references; // habilita algunas secuencias de escape adicionales para que la terminal propia sepa qué instrucción en el código generó cada entrada/salida
 extern bool preserve_comments; // guardar los comentarios en el archivo de salida (cuando es para psexport o psdraw)
 extern bool for_eval; // formateado para psEval
+extern bool test_mode; // modo de pruebas (PruebasDe)
 extern bool ignore_logic_errors; // para que al generar el diagrama de flujo no marque ciertos errores que no afectan al diagrama (como los de tipos en expresiones)
 
 #define COLOR_INFO COLOR_LBLUE

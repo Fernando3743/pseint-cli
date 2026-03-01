@@ -14,6 +14,8 @@
 #include "Programa.hpp"
 #include "ErrorHandler.hpp"
 #include "RunTime.hpp"
+#include "Instruccion.hpp"
+#include "TestRunner.hpp"
 using namespace std;
 
 LangSettings lang(LS_DO_NOT_INIT);
@@ -141,11 +143,29 @@ int main(int argc, char* argv[]) {
 			for (auto &pf : rt.funcs.GetAllSubs())
 				pf.second->memoria->FakeReset();
 			Inter.SetStarted();
-			const Funcion *main_func = rt.funcs.GetMainFunc();
-			memoria = main_func->memoria.get();
-			Inter.SetLocation(rt.prog[main_func->line_start].loc);
-			Ejecutar(rt, main_func->line_start);
-			Inter.SetFinished();
+			if (test_mode) {
+				for (int i = 0; i < programa.GetInstCount(); ++i) {
+					if (programa[i].type == IT_PRUEBASDE) {
+						Memoria suite_memory(nullptr);
+						memoria = &suite_memory;
+						int fin = getImpl<IT_PRUEBASDE>(programa[i]).fin;
+						Ejecutar(rt, i, fin);
+						i = fin;
+					}
+				}
+				Inter.SetFinished();
+				if (test_runner.suites.size() > 1) {
+					cout << endl << "=== Resumen ===" << endl;
+					cout << test_runner.total_passed << " pasaron, " << test_runner.total_failed << " fallaron" << endl;
+				}
+				return test_runner.total_failed > 0 ? 1 : 0;
+			} else {
+				const Funcion *main_func = rt.funcs.GetMainFunc();
+				memoria = main_func->memoria.get();
+				Inter.SetLocation(rt.prog[main_func->line_start].loc);
+				Ejecutar(rt, main_func->line_start);
+				Inter.SetFinished();
+			}
 		}
 	} else {
 		int errores = rt.err.GetErrorsCount();

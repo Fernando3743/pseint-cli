@@ -23,6 +23,7 @@ SRCS = $(SRC_DIR)/main.cpp \
        $(SRC_DIR)/strFuncs.cpp \
        $(SRC_DIR)/case_map.cpp \
        $(SRC_DIR)/ProgramaDump.cpp \
+       $(SRC_DIR)/TestRunner.cpp \
        $(SRC_DIR)/zcurlib.cpp \
        $(SRC_DIR)/zcurlib_lnx.cpp
 

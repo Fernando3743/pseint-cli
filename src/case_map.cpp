@@ -250,7 +250,12 @@ void CaseMapApply(const RunTime & rt, Programa &programa, bool for_export) {
 		case IT_FINSEGUN:
 		case IT_FINPARA:
 		case IT_COMMENT:
-		case IT_NULL: 
+		case IT_NULL:
+		case IT_PRUEBASDE:
+		case IT_FINPRUEBASDE:
+		case IT_PROBAR:
+		case IT_FINPROBAR:
+		case IT_VERIFICAR:
 			break;
 		}
 	}

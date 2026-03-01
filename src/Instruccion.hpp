@@ -14,7 +14,8 @@ enum InstructionType {
 	IT_ESPERARTECLA, IT_ESPERAR, IT_BORRARPANTALLA, IT_INVOCAR,
 	IT_MIENTRAS, IT_FINMIENTRAS, IT_REPETIR, IT_HASTAQUE,
 	IT_SI, IT_ENTONCES, IT_SINO, IT_FINSI, IT_SEGUN, IT_OPCION, IT_DEOTROMODO, IT_FINSEGUN,
-	IT_PARA, IT_PARACADA, IT_FINPARA
+	IT_PARA, IT_PARACADA, IT_FINPARA,
+	IT_PRUEBASDE, IT_FINPRUEBASDE, IT_PROBAR, IT_FINPROBAR, IT_VERIFICAR
 };
 
 struct Instruccion {
@@ -120,10 +121,25 @@ struct Instruccion {
 		std::string text;
 		// bool is_inline; // no es necesario, se puede preguntar si inst.loc.instruccion!=1
 	};
-	
+
+	struct IPruebasDe {
+		std::string nombre;
+		int fin = -1;
+	};
+	struct IFinPruebasDe {};
+	struct IProbar {
+		std::string descripcion;
+		int fin = -1;
+	};
+	struct IFinProbar {};
+	struct IVerificar {
+		std::string expresion;
+	};
+
 	using variant_t = std::variant<INull,IComentario,IProceso,IFinProceso,IEscribir,ILeer,IAsignar,
 		                           IDimension,IDefinir,IEsperar,IInvocar,
-				                   ISi,ISegun,IOpcion,IHastaQue,IPara,IParaCada,IMientras,IRepetir>;
+				                   ISi,ISegun,IOpcion,IHastaQue,IPara,IParaCada,IMientras,IRepetir,
+				                   IPruebasDe,IFinPruebasDe,IProbar,IFinProbar,IVerificar>;
 	variant_t impl;
 	void setType(InstructionType t) {
 		type = t;
@@ -145,7 +161,12 @@ struct Instruccion {
 		case IT_FINPROCESO: impl = IFinProceso(); break;
 		case IT_INVOCAR:    impl = IInvocar();    break;
 		case IT_REPETIR:    impl = IRepetir();    break;
-		case IT_COMMENT:    impl = IComentario(); break;
+		case IT_COMMENT:       impl = IComentario(); break;
+		case IT_PRUEBASDE:     impl = IPruebasDe(); break;
+		case IT_FINPRUEBASDE:  impl = IFinPruebasDe(); break;
+		case IT_PROBAR:        impl = IProbar(); break;
+		case IT_FINPROBAR:     impl = IFinProbar(); break;
+		case IT_VERIFICAR:     impl = IVerificar(); break;
 		default: ; // las demas instrucciones por ahora no tienen info adicional
 		}
 	}
@@ -181,7 +202,12 @@ template<> struct InstImplHelper<IT_PROCESO>   { static auto& get(Instruccion &i
 template<> struct InstImplHelper<IT_FINPROCESO>{ static auto& get(Instruccion &inst) { return std::get<Instruccion::IFinProceso>(inst.impl); } };
 template<> struct InstImplHelper<IT_INVOCAR>   { static auto& get(Instruccion &inst) { return std::get<Instruccion::IInvocar>   (inst.impl); } };
 template<> struct InstImplHelper<IT_REPETIR>   { static auto& get(Instruccion &inst) { return std::get<Instruccion::IRepetir>   (inst.impl); } };
-template<> struct InstImplHelper<IT_COMMENT>   { static auto& get(Instruccion &inst) { return std::get<Instruccion::IComentario>(inst.impl); } };
+template<> struct InstImplHelper<IT_COMMENT>       { static auto& get(Instruccion &inst) { return std::get<Instruccion::IComentario>  (inst.impl); } };
+template<> struct InstImplHelper<IT_PRUEBASDE>     { static auto& get(Instruccion &inst) { return std::get<Instruccion::IPruebasDe>    (inst.impl); } };
+template<> struct InstImplHelper<IT_FINPRUEBASDE>  { static auto& get(Instruccion &inst) { return std::get<Instruccion::IFinPruebasDe> (inst.impl); } };
+template<> struct InstImplHelper<IT_PROBAR>        { static auto& get(Instruccion &inst) { return std::get<Instruccion::IProbar>       (inst.impl); } };
+template<> struct InstImplHelper<IT_FINPROBAR>     { static auto& get(Instruccion &inst) { return std::get<Instruccion::IFinProbar>    (inst.impl); } };
+template<> struct InstImplHelper<IT_VERIFICAR>     { static auto& get(Instruccion &inst) { return std::get<Instruccion::IVerificar>    (inst.impl); } };
 template<int IT_ALGO> auto &getImpl(Instruccion &inst) { _expects(inst.type==IT_ALGO); return InstImplHelper<IT_ALGO>::get(inst); }
 
 #endif

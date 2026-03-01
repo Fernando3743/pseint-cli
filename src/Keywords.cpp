@@ -51,6 +51,11 @@ void initKeywords(KeywordsList &keywords) {
 	keywords[KW_ESPERARTIEMPO] = "Esperar";
 	keywords[KW_SEGUNDOS] = "Segundos,Segundo";
 	keywords[KW_MILISEGUNDOS] = "Milisegundos,Milisegundo";
+	keywords[KW_PRUEBASDE] = "PruebasDe,Pruebas De";
+	keywords[KW_FINPRUEBASDE] = "FinPruebasDe,Fin PruebasDe,FinPruebas,Fin Pruebas";
+	keywords[KW_PROBAR] = "Probar,Prueba";
+	keywords[KW_FINPROBAR] = "FinProbar,Fin Probar,FinPrueba,Fin Prueba";
+	keywords[KW_VERIFICAR] = "Verificar,Afirmar";
 	for(const auto &key : keywords) { _expects(key.IsOk()); }
 }
 

@@ -13,7 +13,7 @@
 #include "ErrorHandler.hpp"
 #include "strFuncs.hpp"
 
-// ULTIMO NRO DE ERROR UTILIZADO: 329
+// ULTIMO NRO DE ERROR UTILIZADO: 341
 
 static int PSeudoFind(const std::string &s, char x, int from=0, int to=-1) {
 	if (to==-1) to=s.size();
@@ -421,6 +421,8 @@ void InformUnclosedLoops(RunTime &rt, std::vector<int> &bucles) {
 		else if (type==IT_MIENTRAS) err_handler.SyntaxError(116,"Falta cerrar MIENTRAS.",loc);
 		else if (type==IT_SI || type==IT_SINO) err_handler.SyntaxError(117,"Falta cerrar SI.",loc);
 		else if (type==IT_SEGUN) err_handler.SyntaxError(118,"Falta cerrar SEGUN.",loc);
+		else if (type==IT_PRUEBASDE) err_handler.SyntaxError(335,"Falta cerrar PRUEBASDE.",loc);
+		else if (type==IT_PROBAR) err_handler.SyntaxError(336,"Falta cerrar PROBAR.",loc);
 		else if (type==IT_PROCESO) {
 			if (getImpl<IT_PROCESO>(programa[bucles.back()]).principal)
 				err_handler.SyntaxError(119,"Falta cerrar ALGORITMO/PROCESO.",loc);
@@ -465,6 +467,8 @@ void Instrucciones(RunTime &rt) {
 	memoria=&global_memory;
 	std::vector<int> bucles; // Para controlar los bucles que se abren y cierran... guarda un stack de indices a instrucciones que abren bloques en el arreglo programa
 	bool in_process=false;
+	bool in_test_suite=false;
+	bool in_test_case=false;
 	Funcion *current_func = NULL; // funcion actual, necesito el puntero para setear line_end cuando encuentre el FinProceso/FinSubProceso
 	
 	// Checkear sintaxis y reorganizar el codigo
@@ -600,6 +604,22 @@ void Instrucciones(RunTime &rt) {
 				if (!ignore_logic_errors&&cadena==";") err_handler.SyntaxError(315,MkErrorMsg("$ no lleva punto y coma.",first_word_str));
 			} else if (first_word_id==KW_REPETIR) {
 				inst.setType(IT_REPETIR); bucles.push_back(prog_idx);
+			} else if (first_word_id==KW_PRUEBASDE) {
+				inst.setType(IT_PRUEBASDE);
+				bucles.push_back(prog_idx);
+				in_test_suite = true;
+			} else if (first_word_id==KW_FINPRUEBASDE) {
+				inst.setType(IT_FINPRUEBASDE);
+				in_test_suite = false;
+			} else if (first_word_id==KW_PROBAR) {
+				inst.setType(IT_PROBAR);
+				bucles.push_back(prog_idx);
+				in_test_case = true;
+			} else if (first_word_id==KW_FINPROBAR) {
+				inst.setType(IT_FINPROBAR);
+				in_test_case = false;
+			} else if (first_word_id==KW_VERIFICAR) {
+				inst.setType(IT_VERIFICAR);
 			} else if (first_word_id==KW_DEFINIR) {
 				inst.setType(IT_DEFINIR);
 			} else if (first_word_id==KW_OPCION) {
@@ -759,7 +779,7 @@ void Instrucciones(RunTime &rt) {
 				current_func->userline_start = Inter.GetLocation().linea;
 				memoria = (current_func->memoria = std::make_unique<Memoria>(current_func)).get();
 			}
-			if (!in_process && inst.type!=IT_NULL&&cadena!="") {
+			if (!in_process && !in_test_suite && inst.type!=IT_NULL&&cadena!="") {
 				err_handler.SyntaxError(43,MkErrorMsg("Instrucción fuera de $.",
 													  kw2str(KW_ALGORITMO) +
 													  (lang[LS_ENABLE_USER_FUNCTIONS] ? "/"+kw2str(KW_SUBALGORITMO) : "") ));
@@ -1268,6 +1288,38 @@ void Instrucciones(RunTime &rt) {
 					if (res.IsOk() and (not res.CanBeLogic())) err_handler.SyntaxError(104,"No coinciden los tipos.");
 				}
 			}
+			if (inst.type==IT_PRUEBASDE) {
+				auto &inst_impl = getImpl<IT_PRUEBASDE>(inst);
+				std::string nombre = cadena;
+				if (nombre.size()>=2 && nombre[0]=='\'') {
+					nombre = nombre.substr(1);
+					auto end_quote = nombre.find('\'');
+					if (end_quote!=std::string::npos) nombre = nombre.substr(0,end_quote);
+				}
+				inst_impl.nombre = nombre;
+			}
+			if (inst.type==IT_PROBAR) {
+				if (!in_test_suite)
+					err_handler.SyntaxError(337,"Probar fuera de PruebasDe.");
+				auto &inst_impl = getImpl<IT_PROBAR>(inst);
+				std::string desc = cadena;
+				if (desc.size()>=2 && desc[0]=='\'') {
+					desc = desc.substr(1);
+					auto end_quote = desc.find('\'');
+					if (end_quote!=std::string::npos) desc = desc.substr(0,end_quote);
+				}
+				inst_impl.descripcion = desc;
+			}
+			if (inst.type==IT_VERIFICAR) {
+				if (!in_test_case)
+					err_handler.SyntaxError(338,"Verificar fuera de Probar.");
+				auto &inst_impl = getImpl<IT_VERIFICAR>(inst);
+				inst_impl.expresion = cadena;
+				if (cadena.empty())
+					err_handler.SyntaxError(339,"Falta la expresion a verificar.");
+				else if (this_instruction_is_ok())
+					EvaluarSC(rt,cadena,vt_logica);
+			}
 			if (inst.type==IT_SINO) {
 				if (bucles.empty() || programa[bucles.back()]!=IT_SI) err_handler.SyntaxError(2,MkErrorMsg("$ mal colocado.",kw2str(KW_SINO)));
 				else {
@@ -1276,9 +1328,10 @@ void Instrucciones(RunTime &rt) {
 					else si_impl.sino = prog_idx;	
 				}
 			}
-			bool fin_algo = 
+			bool fin_algo =
 				inst.type==IT_FINSI || inst.type==IT_FINPARA || inst.type==IT_FINMIENTRAS ||
-				inst.type==IT_FINPROCESO  || inst.type==IT_FINSEGUN;
+				inst.type==IT_FINPROCESO  || inst.type==IT_FINSEGUN ||
+				inst.type==IT_FINPRUEBASDE || inst.type==IT_FINPROBAR;
 			if (fin_algo || inst.type==IT_REPETIR || inst.type==IT_BORRARPANTALLA || inst.type==IT_ESPERARTECLA)
 			{
 				if (fin_algo && cadena==";") cadena="";
@@ -1373,6 +1426,20 @@ void Instrucciones(RunTime &rt) {
 						err_handler.SyntaxError(111,MkErrorMsg("$ mal colocado.",kw2str(KW_HASTAQUE))); 
 				}
 			}
+			if (inst.type==IT_FINPRUEBASDE) {
+				if (!bucles.empty() && programa[bucles.back()]==IT_PRUEBASDE) {
+					getImpl<IT_PRUEBASDE>(programa[bucles.back()]).fin = prog_idx;
+					bucles.pop_back();
+				} else
+					err_handler.SyntaxError(340,"FinPruebasDe mal colocado.");
+			}
+			if (inst.type==IT_FINPROBAR) {
+				if (!bucles.empty() && programa[bucles.back()]==IT_PROBAR) {
+					getImpl<IT_PROBAR>(programa[bucles.back()]).fin = prog_idx;
+					bucles.pop_back();
+				} else
+					err_handler.SyntaxError(341,"FinProbar mal colocado.");
+			}
 			if ( (prog_idx>0 && inst.type==IT_SINO && programa[prog_idx-1]==IT_SI)
 				|| (prog_idx>0 && inst.type==IT_SINO && programa[prog_idx-1]==IT_ENTONCES) )
 			{
@@ -1457,10 +1524,19 @@ bool SynCheck(RunTime &rt) {
 				err_handler.SyntaxError(309,MkErrorMsg("Este perfil no admite $.",kw2str(KW_SUBALGORITMO)));
 		}
 	}
+	// Detect PruebasDe blocks (test mode)
+	for(int i=0;i<programa.GetInstCount();i++) {
+		std::string src = programa[i].instruccion;
+		if (LeftCompare(src,lang.keywords[KW_PRUEBASDE],false)) {
+			test_mode = true; break;
+		}
+	}
+
 	Instrucciones(rt);
-	
-	if (not rt.funcs.HaveMain()) { Inter.SetLocation({1,1}); err_handler.SyntaxError(273,MkErrorMsg("Debe haber un $.",kw2str(KW_ALGORITMO))); }
-	else Inter.SetLocation({rt.funcs.GetMainFunc()->line_start,1});
+
+	if (not rt.funcs.HaveMain() && not test_mode) { Inter.SetLocation({1,1}); err_handler.SyntaxError(273,MkErrorMsg("Debe haber un $.",kw2str(KW_ALGORITMO))); }
+	if (rt.funcs.HaveMain() && test_mode) { Inter.SetLocation({1,1}); err_handler.SyntaxError(334,"No se puede combinar PruebasDe con Proceso."); }
+	if (not test_mode && rt.funcs.HaveMain()) Inter.SetLocation({rt.funcs.GetMainFunc()->line_start,1});
 	
 	return err_handler.IsOk();
 }

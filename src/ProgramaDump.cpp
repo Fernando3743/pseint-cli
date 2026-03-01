@@ -166,7 +166,12 @@ Programa LoadPrograma(const std::string & fname) {
 		case IT_DEOTROMODO:
 		case IT_FINSEGUN:
 		case IT_FINPARA:
-		case IT_NULL: 
+		case IT_NULL:
+		case IT_PRUEBASDE:
+		case IT_FINPRUEBASDE:
+		case IT_PROBAR:
+		case IT_FINPROBAR:
+		case IT_VERIFICAR:
 			break;
 		}
 		
@@ -314,7 +319,12 @@ bool SavePrograma(const std::string &fname, /*const*/ Programa &programa) {
 		case IT_DEOTROMODO:
 		case IT_FINSEGUN:
 		case IT_FINPARA:
-		case IT_NULL: 
+		case IT_NULL:
+		case IT_PRUEBASDE:
+		case IT_FINPRUEBASDE:
+		case IT_PROBAR:
+		case IT_FINPROBAR:
+		case IT_VERIFICAR:
 			break;
 		}
 	}

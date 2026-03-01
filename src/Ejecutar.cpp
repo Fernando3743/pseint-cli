@@ -2,6 +2,7 @@
 #include <iostream>
 #include "Ejecutar.hpp"
 #include "RunTime.hpp"
+#include "TestRunner.hpp"
 #include "global.h"
 #include "intercambio.h"
 #include "utils.h"
@@ -560,6 +561,65 @@ void Ejecutar(RunTime &rt, int LineStart, int LineEnd) {
 				_sub(line,"Se sale de la estructura Segun.	");
 			} break;
 			
+			// ------------------- PRUEBASDE --------------------- //
+			case IT_PRUEBASDE: {
+				auto &inst_impl = getImpl<IT_PRUEBASDE>(inst);
+				cout << endl << "=== " << inst_impl.nombre << " ===" << endl;
+				test_runner.suites.push_back({inst_impl.nombre, {}});
+				test_runner.current_suite = &test_runner.suites.back();
+				int suite_passed = 0, suite_failed = 0;
+				Ejecutar(rt, line+1, inst_impl.fin-1);
+				for (const auto &r : test_runner.current_suite->resultados) {
+					if (r.passed) suite_passed++; else suite_failed++;
+				}
+				test_runner.total_passed += suite_passed;
+				test_runner.total_failed += suite_failed;
+				cout << suite_passed << " pasaron, " << suite_failed << " fallaron" << endl;
+				line = inst_impl.fin;
+			} break;
+
+			case IT_FINPRUEBASDE:
+				return;
+
+			// ------------------- PROBAR --------------------- //
+			case IT_PROBAR: {
+				auto &inst_impl = getImpl<IT_PROBAR>(inst);
+				Memoria *caller = memoria;
+				Memoria test_mem(nullptr);
+				memoria = &test_mem;
+				test_runner.current_test_failed = false;
+				test_runner.current_test_fail_msg = "";
+				Ejecutar(rt, line+1, inst_impl.fin-1);
+				TestResult result;
+				result.descripcion = inst_impl.descripcion;
+				result.passed = !test_runner.current_test_failed;
+				result.mensaje_fallo = test_runner.current_test_fail_msg;
+				if (test_runner.current_suite)
+					test_runner.current_suite->resultados.push_back(result);
+				if (result.passed) {
+					cout << "  \xe2\x9c\x93 " << result.descripcion << endl;
+				} else {
+					cout << "  \xe2\x9c\x97 " << result.descripcion << endl;
+					if (!result.mensaje_fallo.empty())
+						cout << "    -> " << result.mensaje_fallo << endl;
+				}
+				memoria = caller;
+				line = inst_impl.fin;
+			} break;
+
+			case IT_FINPROBAR:
+				return;
+
+			// ------------------- VERIFICAR --------------------- //
+			case IT_VERIFICAR: {
+				auto &inst_impl = getImpl<IT_VERIFICAR>(inst);
+				DataValue res = Evaluar(rt, inst_impl.expresion, vt_logica);
+				if (!res.GetAsBool()) {
+					test_runner.current_test_failed = true;
+					test_runner.current_test_fail_msg = "Fallo: " + inst_impl.expresion;
+				}
+			} break;
+
 			// ya deberíamos haber cubierto todas las opciones
 			default:
 				err_handler.ExecutionError(0,"Ha ocurrido un error interno en PSeInt.");
