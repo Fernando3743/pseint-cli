@@ -1,0 +1,8 @@
+# Build artifacts
+build/
+pseint-cli
+
+# IDE / OS
+.DS_Store
+*.swp
+*.swo
