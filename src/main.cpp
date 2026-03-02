@@ -123,6 +123,14 @@ int main(int argc, char* argv[]) {
 	Programa &programa = rt.prog;
 	ErrorHandler &err_handler = rt.err;
 
+	// Compute test file directory (for relative imports)
+	{
+		string filepath_str(filename);
+		auto last_slash = filepath_str.find_last_of("/\\");
+		test_file_dir = (last_slash != string::npos)
+			? filepath_str.substr(0, last_slash + 1) : "./";
+	}
+
 	// Read file
 	ifstream archivo(filename);
 	if (!archivo.is_open()) {

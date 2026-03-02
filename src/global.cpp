@@ -16,5 +16,6 @@ bool for_pseint_terminal=false;
 bool with_io_references=false;
 bool for_eval=false;
 bool test_mode=false;
+std::string test_file_dir;
 bool ignore_logic_errors=false;
 bool preserve_comments=false;

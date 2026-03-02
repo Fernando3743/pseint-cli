@@ -12,8 +12,11 @@
 #include "debug.h"
 #include "ErrorHandler.hpp"
 #include "strFuncs.hpp"
+#include "TestRunner.hpp"
+#include <fstream>
+#include <sstream>
 
-// ULTIMO NRO DE ERROR UTILIZADO: 341
+// ULTIMO NRO DE ERROR UTILIZADO: 352
 
 static int PSeudoFind(const std::string &s, char x, int from=0, int to=-1) {
 	if (to==-1) to=s.size();
@@ -618,8 +621,14 @@ void Instrucciones(RunTime &rt) {
 			} else if (first_word_id==KW_FINPROBAR) {
 				inst.setType(IT_FINPROBAR);
 				in_test_case = false;
+			} else if (first_word_id==KW_VERIFICARSALIDA) {
+				inst.setType(IT_VERIFICARSALIDA);
 			} else if (first_word_id==KW_VERIFICAR) {
 				inst.setType(IT_VERIFICAR);
+			} else if (first_word_id==KW_IMPORTAR) {
+				inst.setType(IT_IMPORTAR);
+			} else if (first_word_id==KW_CONENTRADA) {
+				inst.setType(IT_CONENTRADA);
 			} else if (first_word_id==KW_DEFINIR) {
 				inst.setType(IT_DEFINIR);
 			} else if (first_word_id==KW_OPCION) {
@@ -779,7 +788,7 @@ void Instrucciones(RunTime &rt) {
 				current_func->userline_start = Inter.GetLocation().linea;
 				memoria = (current_func->memoria = std::make_unique<Memoria>(current_func)).get();
 			}
-			if (!in_process && !in_test_suite && inst.type!=IT_NULL&&cadena!="") {
+			if (!in_process && !in_test_suite && inst.type!=IT_NULL && inst.type!=IT_IMPORTAR && cadena!="") {
 				err_handler.SyntaxError(43,MkErrorMsg("Instrucción fuera de $.",
 													  kw2str(KW_ALGORITMO) +
 													  (lang[LS_ENABLE_USER_FUNCTIONS] ? "/"+kw2str(KW_SUBALGORITMO) : "") ));
@@ -1320,6 +1329,103 @@ void Instrucciones(RunTime &rt) {
 				else if (this_instruction_is_ok())
 					EvaluarSC(rt,cadena,vt_logica);
 			}
+			if (inst.type==IT_IMPORTAR) {
+				auto &inst_impl = getImpl<IT_IMPORTAR>(inst);
+				// Format after normalization: 'filename.psc' COMO ALIAS
+				std::string rest = cadena;
+				if (rest.size()>=2 && rest[0]=='\'') {
+					rest = rest.substr(1);
+					auto end_quote = rest.find('\'');
+					if (end_quote!=std::string::npos) {
+						inst_impl.archivo = rest.substr(0,end_quote);
+						rest = rest.substr(end_quote+1);
+						// Trim leading space
+						while (!rest.empty() && rest[0]==' ') rest.erase(0,1);
+						// Expect COMO keyword
+						if (LeftCompare(rest,lang.keywords[KW_COMO],true)) {
+							while (!rest.empty() && rest[0]==' ') rest.erase(0,1);
+							inst_impl.alias = rest;
+							if (inst_impl.alias.empty())
+								err_handler.SyntaxError(343,"Falta el alias para el archivo importado.");
+						} else {
+							err_handler.SyntaxError(344,"Se esperaba Como despues del archivo.");
+						}
+					} else {
+						err_handler.SyntaxError(345,"Falta la comilla de cierre del nombre de archivo.");
+					}
+				} else {
+					err_handler.SyntaxError(346,"El nombre de archivo debe ir entre comillas.");
+				}
+			}
+			if (inst.type==IT_CONENTRADA) {
+				if (!in_test_case)
+					err_handler.SyntaxError(347,"ConEntrada fuera de Probar.");
+				auto &inst_impl = getImpl<IT_CONENTRADA>(inst);
+				// Parse comma-separated quoted values from cadena
+				std::string rest = cadena;
+				while (!rest.empty()) {
+					while (!rest.empty() && (rest[0]==' '||rest[0]==',')) rest.erase(0,1);
+					if (rest.empty()) break;
+					if (rest[0]=='\'') {
+						rest.erase(0,1);
+						auto eq = rest.find('\'');
+						if (eq!=std::string::npos) {
+							inst_impl.valores.push_back(rest.substr(0,eq));
+							rest = rest.substr(eq+1);
+						} else {
+							inst_impl.valores.push_back(rest);
+							rest.clear();
+						}
+					} else {
+						// unquoted value - take until comma
+						auto cp = rest.find(',');
+						if (cp!=std::string::npos) {
+							std::string val = rest.substr(0,cp);
+							while (!val.empty() && val.back()==' ') val.pop_back();
+							inst_impl.valores.push_back(val);
+							rest = rest.substr(cp+1);
+						} else {
+							while (!rest.empty() && rest.back()==' ') rest.pop_back();
+							if (!rest.empty()) inst_impl.valores.push_back(rest);
+							rest.clear();
+						}
+					}
+				}
+				if (inst_impl.valores.empty())
+					err_handler.SyntaxError(348,"Faltan los valores de entrada.");
+			}
+			if (inst.type==IT_VERIFICARSALIDA) {
+				if (!in_test_case)
+					err_handler.SyntaxError(349,"VerificarSalida fuera de Probar.");
+				auto &inst_impl = getImpl<IT_VERIFICARSALIDA>(inst);
+				std::string rest = cadena;
+				// Check for CONTIENE keyword at the start
+				std::string rest_upper = rest;
+				bool found_contiene = false;
+				if (rest_upper.size()>=8 && rest_upper.substr(0,8)=="CONTIENE") {
+					found_contiene = true;
+					rest = rest.substr(8);
+					while (!rest.empty() && rest[0]==' ') rest.erase(0,1);
+				}
+				if (found_contiene) {
+					inst_impl.modo = "CONTIENE";
+					// Extract expected text from quotes
+					if (rest.size()>=2 && rest[0]=='\'') {
+						rest.erase(0,1);
+						auto eq = rest.find('\'');
+						if (eq!=std::string::npos)
+							inst_impl.esperado = rest.substr(0,eq);
+						else
+							inst_impl.esperado = rest;
+					} else {
+						inst_impl.esperado = rest;
+					}
+					if (inst_impl.esperado.empty())
+						err_handler.SyntaxError(350,"Falta el texto esperado.");
+				} else {
+					err_handler.SyntaxError(351,"Se esperaba Contiene despues de VerificarSalida.");
+				}
+			}
 			if (inst.type==IT_SINO) {
 				if (bucles.empty() || programa[bucles.back()]!=IT_SI) err_handler.SyntaxError(2,MkErrorMsg("$ mal colocado.",kw2str(KW_SINO)));
 				else {
@@ -1529,6 +1635,87 @@ bool SynCheck(RunTime &rt) {
 		std::string src = programa[i].instruccion;
 		if (LeftCompare(src,lang.keywords[KW_PRUEBASDE],false)) {
 			test_mode = true; break;
+		}
+	}
+
+	// Import loading pre-pass: parse Importar lines and load external files
+	if (test_mode) {
+		for(int i=0;i<programa.GetInstCount();i++) {
+			std::string src = programa[i].instruccion;
+			if (!LeftCompare(src,lang.keywords[KW_IMPORTAR],true)) continue;
+			// src now has the keyword removed, format: 'filename.psc' COMO ALIAS
+			std::string rest = src;
+			while (!rest.empty() && rest[0]==' ') rest.erase(0,1);
+			if (rest.empty() || rest[0]!='\'') continue;
+			rest.erase(0,1);
+			auto eq = rest.find('\'');
+			if (eq==std::string::npos) continue;
+			std::string archivo = rest.substr(0,eq);
+			rest = rest.substr(eq+1);
+			while (!rest.empty() && rest[0]==' ') rest.erase(0,1);
+			if (!LeftCompare(rest,lang.keywords[KW_COMO],true)) continue;
+			while (!rest.empty() && rest[0]==' ') rest.erase(0,1);
+			std::string alias = rest;
+			if (alias.empty() || archivo.empty()) continue;
+
+			// Resolve path relative to test file directory
+			std::string filepath = test_file_dir + archivo;
+
+			// Use original-case filename for file access
+			// The archivo from cadena is uppercase due to normalization,
+			// so we need to re-extract from the original instruction
+			std::string orig = programa[i].instruccion;
+			// Find the quoted filename in the original (after normalization, quotes are single)
+			auto qp = orig.find('\'');
+			if (qp!=std::string::npos) {
+				auto qp2 = orig.find('\'', qp+1);
+				if (qp2!=std::string::npos) {
+					archivo = orig.substr(qp+1, qp2-qp-1);
+					filepath = test_file_dir + archivo;
+				}
+			}
+
+			// Load and parse the imported file
+			std::ifstream imp_file(filepath);
+			if (!imp_file.is_open()) {
+				Inter.SetLocation(programa[i].loc);
+				err_handler.SyntaxError(352,"No se puede abrir el archivo: " + archivo);
+				continue;
+			}
+
+			auto imp = std::make_unique<ImportedProgram>();
+			imp->alias = alias;
+			imp->filepath = filepath;
+			imp->rt = std::make_unique<RunTime>();
+
+			for (std::string buffer; std::getline(imp_file, buffer);)
+				imp->rt->prog.PushBack(buffer);
+			imp_file.close();
+
+			// Save globals before parsing imported file
+			bool saved_test_mode = test_mode;
+			Memoria *saved_memoria = memoria;
+			test_mode = false;
+
+			imp->rt->funcs.LoadPredefs();
+			SynCheck(*imp->rt);
+
+			// Restore globals
+			test_mode = saved_test_mode;
+			memoria = saved_memoria;
+
+			if (!imp->rt->err.IsOk()) {
+				Inter.SetLocation(programa[i].loc);
+				err_handler.SyntaxError(352,"Error al parsear el archivo importado: " + archivo);
+				continue;
+			}
+			if (!imp->rt->funcs.HaveMain()) {
+				Inter.SetLocation(programa[i].loc);
+				err_handler.SyntaxError(352,"El archivo importado no tiene un proceso principal: " + archivo);
+				continue;
+			}
+
+			test_runner.imports[alias] = std::move(imp);
 		}
 	}
 

@@ -56,6 +56,9 @@ void initKeywords(KeywordsList &keywords) {
 	keywords[KW_PROBAR] = "Probar,Prueba";
 	keywords[KW_FINPROBAR] = "FinProbar,Fin Probar,FinPrueba,Fin Prueba";
 	keywords[KW_VERIFICAR] = "Verificar,Afirmar";
+	keywords[KW_IMPORTAR] = "Importar";
+	keywords[KW_CONENTRADA] = "ConEntrada,Con Entrada";
+	keywords[KW_VERIFICARSALIDA] = "VerificarSalida,Verificar Salida";
 	for(const auto &key : keywords) { _expects(key.IsOk()); }
 }
 

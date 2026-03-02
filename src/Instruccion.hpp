@@ -15,7 +15,8 @@ enum InstructionType {
 	IT_MIENTRAS, IT_FINMIENTRAS, IT_REPETIR, IT_HASTAQUE,
 	IT_SI, IT_ENTONCES, IT_SINO, IT_FINSI, IT_SEGUN, IT_OPCION, IT_DEOTROMODO, IT_FINSEGUN,
 	IT_PARA, IT_PARACADA, IT_FINPARA,
-	IT_PRUEBASDE, IT_FINPRUEBASDE, IT_PROBAR, IT_FINPROBAR, IT_VERIFICAR
+	IT_PRUEBASDE, IT_FINPRUEBASDE, IT_PROBAR, IT_FINPROBAR, IT_VERIFICAR,
+	IT_IMPORTAR, IT_CONENTRADA, IT_VERIFICARSALIDA
 };
 
 struct Instruccion {
@@ -136,10 +137,23 @@ struct Instruccion {
 		std::string expresion;
 	};
 
+	struct IImportar {
+		std::string archivo;  // filename
+		std::string alias;    // alias name (uppercase)
+	};
+	struct IConEntrada {
+		std::vector<std::string> valores;
+	};
+	struct IVerificarSalida {
+		std::string modo;      // "CONTIENE" for now
+		std::string esperado;  // expected text
+	};
+
 	using variant_t = std::variant<INull,IComentario,IProceso,IFinProceso,IEscribir,ILeer,IAsignar,
 		                           IDimension,IDefinir,IEsperar,IInvocar,
 				                   ISi,ISegun,IOpcion,IHastaQue,IPara,IParaCada,IMientras,IRepetir,
-				                   IPruebasDe,IFinPruebasDe,IProbar,IFinProbar,IVerificar>;
+				                   IPruebasDe,IFinPruebasDe,IProbar,IFinProbar,IVerificar,
+				                   IImportar,IConEntrada,IVerificarSalida>;
 	variant_t impl;
 	void setType(InstructionType t) {
 		type = t;
@@ -167,6 +181,9 @@ struct Instruccion {
 		case IT_PROBAR:        impl = IProbar(); break;
 		case IT_FINPROBAR:     impl = IFinProbar(); break;
 		case IT_VERIFICAR:     impl = IVerificar(); break;
+		case IT_IMPORTAR:        impl = IImportar(); break;
+		case IT_CONENTRADA:      impl = IConEntrada(); break;
+		case IT_VERIFICARSALIDA: impl = IVerificarSalida(); break;
 		default: ; // las demas instrucciones por ahora no tienen info adicional
 		}
 	}
@@ -208,6 +225,9 @@ template<> struct InstImplHelper<IT_FINPRUEBASDE>  { static auto& get(Instruccio
 template<> struct InstImplHelper<IT_PROBAR>        { static auto& get(Instruccion &inst) { return std::get<Instruccion::IProbar>       (inst.impl); } };
 template<> struct InstImplHelper<IT_FINPROBAR>     { static auto& get(Instruccion &inst) { return std::get<Instruccion::IFinProbar>    (inst.impl); } };
 template<> struct InstImplHelper<IT_VERIFICAR>     { static auto& get(Instruccion &inst) { return std::get<Instruccion::IVerificar>    (inst.impl); } };
+template<> struct InstImplHelper<IT_IMPORTAR>        { static auto& get(Instruccion &inst) { return std::get<Instruccion::IImportar>       (inst.impl); } };
+template<> struct InstImplHelper<IT_CONENTRADA>      { static auto& get(Instruccion &inst) { return std::get<Instruccion::IConEntrada>     (inst.impl); } };
+template<> struct InstImplHelper<IT_VERIFICARSALIDA> { static auto& get(Instruccion &inst) { return std::get<Instruccion::IVerificarSalida>(inst.impl); } };
 template<int IT_ALGO> auto &getImpl(Instruccion &inst) { _expects(inst.type==IT_ALGO); return InstImplHelper<IT_ALGO>::get(inst); }
 
 #endif

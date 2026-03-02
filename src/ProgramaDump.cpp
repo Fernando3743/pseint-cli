@@ -172,6 +172,9 @@ Programa LoadPrograma(const std::string & fname) {
 		case IT_PROBAR:
 		case IT_FINPROBAR:
 		case IT_VERIFICAR:
+		case IT_IMPORTAR:
+		case IT_CONENTRADA:
+		case IT_VERIFICARSALIDA:
 			break;
 		}
 		
@@ -325,6 +328,9 @@ bool SavePrograma(const std::string &fname, /*const*/ Programa &programa) {
 		case IT_PROBAR:
 		case IT_FINPROBAR:
 		case IT_VERIFICAR:
+		case IT_IMPORTAR:
+		case IT_CONENTRADA:
+		case IT_VERIFICARSALIDA:
 			break;
 		}
 	}

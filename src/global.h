@@ -22,6 +22,7 @@ extern bool with_io_references; // habilita algunas secuencias de escape adicion
 extern bool preserve_comments; // guardar los comentarios en el archivo de salida (cuando es para psexport o psdraw)
 extern bool for_eval; // formateado para psEval
 extern bool test_mode; // modo de pruebas (PruebasDe)
+extern std::string test_file_dir; // directorio del archivo de pruebas
 extern bool ignore_logic_errors; // para que al generar el diagrama de flujo no marque ciertos errores que no afectan al diagrama (como los de tipos en expresiones)
 
 #define COLOR_INFO COLOR_LBLUE
