@@ -8,3 +8,4 @@ pseint-cli
 *.swp
 *.swo
 AGENTS.md
+.tmp/
