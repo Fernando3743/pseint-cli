@@ -1,2 +1,2 @@
-#define VERSION 20260301
+#define VERSION "1.0.0"
 #include "version_common.h"
