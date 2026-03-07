@@ -25,6 +25,7 @@ SRCS = $(SRC_DIR)/main.cpp \
        $(SRC_DIR)/ProgramaDump.cpp \
        $(SRC_DIR)/TestRunner.cpp \
        $(SRC_DIR)/zcurlib.cpp \
+       $(SRC_DIR)/zcurlib_win.cpp \
        $(SRC_DIR)/zcurlib_lnx.cpp
 
 OBJS = $(SRCS:$(SRC_DIR)/%.cpp=$(BUILD_DIR)/%.o)
