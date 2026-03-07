@@ -27,7 +27,7 @@ static char colors[][12]={
 #define LNX_KEY_DELETE 27+(91<<8)+(51<<16)
 #define LNX_KEY_INSERT 27+(91<<8)+(50<<16)
 
-#ifndef __WIN32__
+#if !defined(__WIN32__) && !defined(_WIN32)
 #include <termios.h>
 #include <unistd.h>
 #endif
@@ -51,7 +51,7 @@ void lnx_gotoXY(int x, int y) {
 	cout<<"\033["<<y<<';'<<x<<'H'<<flush;
 }
 
-#ifndef __WIN32__
+#if !defined(__WIN32__) && !defined(_WIN32)
 
 int lnx_getKey(void) {
 	static char buf[256];

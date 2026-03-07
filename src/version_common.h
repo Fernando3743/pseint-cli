@@ -1,10 +1,10 @@
 #ifndef VERSION_COMMON_H
 #define VERSION_COMMON_H
 
-#if defined(__WIN32__)
-#	define ARCHITECTURE "w32"
-#elif defined(__WIN64__)
+#if defined(_WIN64) || defined(__WIN64__)
 #	define ARCHITECTURE "w64"
+#elif defined(_WIN32) || defined(__WIN32__)
+#	define ARCHITECTURE "w32"
 #elif defined(__APPLE__)
 #	define ARCHITECTURE "mac"
 #elif defined(__linux__) && defined(__x86_64__)

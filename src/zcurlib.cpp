@@ -21,7 +21,7 @@ void win_setTitle(const char* title);
 
 
 void setBackColor(int color) {
-#ifdef __WIN32__
+#if defined(__WIN32__) || defined(_WIN32)
 	if (!for_pseint_terminal)
 		win_setBackColor(color);
 	else
@@ -30,7 +30,7 @@ void setBackColor(int color) {
 }
 
 void setForeColor(int color) {
-#ifdef __WIN32__
+#if defined(__WIN32__) || defined(_WIN32)
 	if (!for_pseint_terminal)
 		win_setForeColor(color);
 	else
@@ -39,7 +39,7 @@ void setForeColor(int color) {
 }
 
 void clrscr() {
-#ifdef __WIN32__
+#if defined(__WIN32__) || defined(_WIN32)
 	if (!for_pseint_terminal)
 		win_clrscr();
 	else
@@ -48,7 +48,7 @@ void clrscr() {
 }
 
 void gotoXY(int x, int y) {
-#ifdef __WIN32__
+#if defined(__WIN32__) || defined(_WIN32)
 	if (!for_pseint_terminal)
 		win_gotoXY(x,y);
 	else
@@ -61,7 +61,7 @@ int getKey(void) {
 		cout<<"\033[zk";
 		return cin.get();
 	} else {
-#ifdef __WIN32__
+#if defined(__WIN32__) || defined(_WIN32)
 		return win_getKey();
 #else
 		return lnx_getKey();
@@ -70,7 +70,7 @@ int getKey(void) {
 }
 
 void hideCursor() {
-#ifdef __WIN32__
+#if defined(__WIN32__) || defined(_WIN32)
 	if (!for_pseint_terminal)
 		win_hideCursor();
 	else
@@ -78,7 +78,7 @@ void hideCursor() {
 		lnx_showCursor();	
 }
 void showCursor() {
-#ifdef __WIN32__
+#if defined(__WIN32__) || defined(_WIN32)
 	if (!for_pseint_terminal)
 		win_showCursor();
 	else
@@ -87,7 +87,7 @@ void showCursor() {
 }
 
 void setTitle(const char* title) {
-#ifdef __WIN32__
+#if defined(__WIN32__) || defined(_WIN32)
 	if (!for_pseint_terminal)
 		win_setTitle(title);
 	else

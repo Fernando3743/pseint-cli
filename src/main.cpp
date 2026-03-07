@@ -1,5 +1,6 @@
 #include <cstring>
 #include <csignal>
+#include <cstdlib>
 #include "version.h"
 #include "zcurlib.h"
 #include "common.h"
@@ -20,9 +21,18 @@ using namespace std;
 
 LangSettings lang(LS_DO_NOT_INIT);
 
+static int finish_process(int code) {
+#if defined(__WIN32__) || defined(_WIN32)
+	cout.flush();
+	cerr.flush();
+	std::_Exit(code);
+#endif
+	return code;
+}
+
 void on_signal(int s) {
 	Inter.SetFinished(true);
-	exit(s);
+	std::exit(finish_process(s));
 }
 
 void print_help() {
@@ -56,11 +66,11 @@ int main(int argc, char* argv[]) {
 		string arg(argv[1]);
 		if (arg == "--version" || arg == "-v") {
 			_print_version_info("pseint-cli");
-			return 0;
+			return finish_process(0);
 		}
 		if (arg == "--help" || arg == "-h") {
 			print_help();
-			return 0;
+			return finish_process(0);
 		}
 	}
 
@@ -97,12 +107,12 @@ int main(int argc, char* argv[]) {
 			else if (str.substr(0, 10) == "--profile=") {
 				if (not lang.Load(str.substr(10))) {
 					cerr << "Error: Could not load profile: " << str.substr(10) << endl;
-					exit(1);
+					return finish_process(1);
 				}
 			} else if (str.substr(0, 2) == "--" && !lang.ProcessConfigLine(str.substr(2))) {
 				cerr << "Error: Unknown option: " << str << endl;
 				print_help();
-				exit(1);
+				return finish_process(1);
 			}
 		} else {
 			filename = argv[i];
@@ -113,7 +123,7 @@ int main(int argc, char* argv[]) {
 		cerr << "Error: No input file specified." << endl;
 		cout << endl;
 		print_help();
-		exit(1);
+		return finish_process(1);
 	}
 
 	// Initialize
@@ -136,7 +146,7 @@ int main(int argc, char* argv[]) {
 	if (!archivo.is_open()) {
 		if (colored_output) setForeColor(COLOR_ERROR);
 		cerr << "Error: Cannot open file \"" << filename << "\"" << endl;
-		exit(1);
+		return finish_process(1);
 	}
 	for (string buffer; getline(archivo, buffer);)
 		programa.PushBack(buffer);
@@ -173,7 +183,7 @@ int main(int argc, char* argv[]) {
 					cout << endl << "=== Resumen ===" << endl;
 					cout << test_runner.total_passed << " pasaron, " << test_runner.total_failed << " fallaron" << endl;
 				}
-				return test_runner.total_failed > 0 ? 1 : 0;
+				return finish_process(test_runner.total_failed > 0 ? 1 : 0);
 			} else {
 				const Funcion *main_func = rt.funcs.GetMainFunc();
 				memoria = main_func->memoria.get();
@@ -189,8 +199,8 @@ int main(int argc, char* argv[]) {
 		} else {
 			show_user_info("*** Se encontraron ", errores, " errores. ***");
 		}
-		return 1;
+		return finish_process(1);
 	}
 
-	return 0;
+	return finish_process(0);
 }

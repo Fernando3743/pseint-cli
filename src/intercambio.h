@@ -11,7 +11,7 @@
 #include "zockets.h"
 #endif
 
-#ifdef __WIN32__
+#if defined(__WIN32__) || defined(_WIN32)
 	#include<windows.h>
 #else
 	#include<unistd.h>
