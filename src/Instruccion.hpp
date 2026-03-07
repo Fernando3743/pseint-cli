@@ -145,6 +145,8 @@ struct Instruccion {
 		std::vector<std::string> valores;
 	};
 	struct IVerificarSalida {
+		std::string alias;
+		std::vector<std::string> argumentos;
 		std::string modo;      // "CONTIENE" for now
 		std::string esperado;  // expected text
 	};

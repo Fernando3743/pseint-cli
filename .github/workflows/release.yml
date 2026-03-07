@@ -45,9 +45,10 @@ jobs:
           else
             BIN=./pseint-cli
           fi
-          $BIN examples/test_factorial.psc
-          $BIN examples/test_suma.psc
-          $BIN examples/test_importar.psc
+          $BIN examples/test_factorial.test.psc
+          $BIN examples/test_suma.test.psc
+          $BIN examples/test_importar.test.psc
+          $BIN examples/test_multi_imports.test.psc
 
       - name: Package
         shell: bash

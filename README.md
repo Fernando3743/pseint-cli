@@ -69,9 +69,11 @@ Deterministic output for testing:
 
 ## Testing Framework
 
-pseint-cli includes a built-in testing DSL for writing unit tests for your SubProceso functions. Test files use `PruebasDe`/`Probar`/`Verificar` blocks instead of a `Proceso` block.
+pseint-cli includes a built-in testing DSL for writing both unit tests for `SubProceso` functions and integration tests for imported `.psc` programs.
 
-### Syntax
+Test files must end in `.test.psc`. A file that contains `PruebasDe` but does not use the `.test.psc` suffix is rejected.
+
+### Unit tests for local `SubProceso`
 
 ```
 SubProceso result <- MyFunction(args)
@@ -85,39 +87,47 @@ PruebasDe "Test suite name"
 FinPruebasDe
 ```
 
-### Keywords
-
-| Keyword | Description |
-|---|---|
-| `PruebasDe` / `FinPruebasDe` | Defines a test suite with a name |
-| `Probar` / `FinProbar` | Defines an individual test case with a description |
-| `Verificar` | Asserts that an expression evaluates to the expected value |
-
-### Example
+### Integration tests for imported `.psc` programs
 
 ```
-SubProceso result <- Factorial(n)
-    Definir result, i Como Entero
-    result <- 1
-    Para i <- 1 Hasta n Hacer
-        result <- result * i
-    FinPara
-FinSubProceso
+Importar "sumar.psc" Como Sumar
+Importar "restar.psc" Como Restar
 
-PruebasDe "Factorial"
-    Probar "Factorial de 1 es 1"
-        Verificar Factorial(1) = 1
+PruebasDe "Aritmetica"
+    Probar "suma positivos"
+        VerificarSalida Sumar(3, 5) Contiene "8"
     FinProbar
-    Probar "Factorial de 5 es 120"
-        Verificar Factorial(5) = 120
+    Probar "resta positivos"
+        VerificarSalida Restar(9, 4) Contiene "5"
     FinProbar
 FinPruebasDe
 ```
 
+### Keywords
+
+| Keyword | Description |
+|---|---|
+| `PruebasDe` / `FinPruebasDe` | Defines a named test suite |
+| `Probar` / `FinProbar` | Defines an individual test case |
+| `Verificar` | Asserts that a local expression evaluates to true |
+| `Importar "file" Como Alias` | Imports a `.psc` file and assigns it an alias |
+| `VerificarSalida Alias(args) Contiene "texto"` | Runs an imported program with evaluated arguments as stdin and asserts its stdout contains the expected text |
+
+### How imported tests work
+
+1. `Importar` loads and parses the target `.psc` file at syntax-check time.
+2. Each `VerificarSalida Alias(...) Contiene ...` line executes the imported program from a clean state.
+3. Every argument in `Alias(...)` is evaluated as a normal expression in the current test case, then converted to the same user-visible text used by the interpreter for I/O.
+4. The imported program receives those values through stdin in order.
+5. `Contiene` performs a case-insensitive check against captured stdout.
+6. Import paths are resolved relative to the `.test.psc` file's directory.
+
 ### Running tests
 
 ```bash
-./pseint-cli examples/test_factorial.psc
+./pseint-cli examples/test_factorial.test.psc
+./pseint-cli examples/test_importar.test.psc
+./pseint-cli examples/test_multi_imports.test.psc
 ```
 
 Output:
@@ -126,6 +136,7 @@ Output:
 === Factorial ===
   ✓ Factorial de 1 es 1
   ✓ Factorial de 5 es 120
+  ✓ Factorial de 10 es 3628800
 3 pasaron, 0 fallaron
 ```
 
@@ -133,95 +144,11 @@ The exit code is `0` if all tests pass, `1` if any test fails.
 
 ### Notes
 
-- `PruebasDe` and `Proceso` are **mutually exclusive** — a file can contain one or the other, not both.
-- You can define multiple `SubProceso` functions in the same file and test them all within a single `PruebasDe` block.
+- `PruebasDe` and `Proceso` are **mutually exclusive** in the same source file.
+- A `.test.psc` file can import multiple `.psc` programs and exercise them from the same suite.
+- Imported aliases must be unique inside the test file.
+- The old `ConEntrada` syntax is no longer supported.
 - Use `--color` for colored output.
-
-## Integration Testing (Importar)
-
-You can test `.psc` files that contain a `Proceso` by importing them from a separate test file. This lets you provide mock inputs and assert on the program's output.
-
-### Syntax
-
-```
-Importar "file.psc" Como Alias
-
-PruebasDe Alias
-    Probar "test description"
-        ConEntrada "input1", "input2", ...
-        VerificarSalida Contiene "expected text"
-    FinProbar
-FinPruebasDe
-```
-
-### Keywords
-
-| Keyword | Description |
-|---|---|
-| `Importar "file" Como Alias` | Imports a `.psc` file and assigns it an alias |
-| `ConEntrada` / `Con Entrada` | Provides mock stdin values for the imported program |
-| `VerificarSalida Contiene` / `Verificar Salida Contiene` | Asserts that the program's stdout contains the expected text |
-
-### How it works
-
-1. `Importar` loads and parses the target `.psc` file at parse time.
-2. The `PruebasDe` block name must match the import alias.
-3. Inside each `Probar`, `ConEntrada` queues inputs and `VerificarSalida` triggers execution of the imported program, capturing its stdout.
-4. The imported program runs fresh for each `Probar` block (inputs and output reset between tests).
-5. File paths are resolved relative to the test file's directory.
-
-### Example
-
-Given `sumar.psc`:
-
-```
-Proceso Sumar
-    Definir a, b, resultado Como Entero;
-    Escribir "Ingrese el primer numero:";
-    Leer a;
-    Escribir "Ingrese el segundo numero:";
-    Leer b;
-    resultado <- a + b;
-    Escribir "La suma es: ", resultado;
-FinProceso
-```
-
-Test file `test_sumar.psc`:
-
-```
-Importar "sumar.psc" Como Sumar
-
-PruebasDe Sumar
-    Probar "suma positivos"
-        ConEntrada "3", "5"
-        VerificarSalida Contiene "8"
-    FinProbar
-    Probar "suma con cero"
-        ConEntrada "0", "7"
-        VerificarSalida Contiene "7"
-    FinProbar
-    Probar "suma negativos"
-        ConEntrada "-2", "-3"
-        VerificarSalida Contiene "-5"
-    FinProbar
-FinPruebasDe
-```
-
-Running:
-
-```bash
-./pseint-cli test_sumar.psc
-```
-
-Output:
-
-```
-=== SUMAR ===
-  ✓ suma positivos
-  ✓ suma con cero
-  ✓ suma negativos
-3 pasaron, 0 fallaron
-```
 
 ## Attribution
 

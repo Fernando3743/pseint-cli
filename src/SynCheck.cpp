@@ -16,7 +16,7 @@
 #include <fstream>
 #include <sstream>
 
-// ULTIMO NRO DE ERROR UTILIZADO: 352
+// ULTIMO NRO DE ERROR UTILIZADO: 358
 
 static int PSeudoFind(const std::string &s, char x, int from=0, int to=-1) {
 	if (to==-1) to=s.size();
@@ -1358,72 +1358,62 @@ void Instrucciones(RunTime &rt) {
 				}
 			}
 			if (inst.type==IT_CONENTRADA) {
-				if (!in_test_case)
-					err_handler.SyntaxError(347,"ConEntrada fuera de Probar.");
-				auto &inst_impl = getImpl<IT_CONENTRADA>(inst);
-				// Parse comma-separated quoted values from cadena
-				std::string rest = cadena;
-				while (!rest.empty()) {
-					while (!rest.empty() && (rest[0]==' '||rest[0]==',')) rest.erase(0,1);
-					if (rest.empty()) break;
-					if (rest[0]=='\'') {
-						rest.erase(0,1);
-						auto eq = rest.find('\'');
-						if (eq!=std::string::npos) {
-							inst_impl.valores.push_back(rest.substr(0,eq));
-							rest = rest.substr(eq+1);
-						} else {
-							inst_impl.valores.push_back(rest);
-							rest.clear();
-						}
-					} else {
-						// unquoted value - take until comma
-						auto cp = rest.find(',');
-						if (cp!=std::string::npos) {
-							std::string val = rest.substr(0,cp);
-							while (!val.empty() && val.back()==' ') val.pop_back();
-							inst_impl.valores.push_back(val);
-							rest = rest.substr(cp+1);
-						} else {
-							while (!rest.empty() && rest.back()==' ') rest.pop_back();
-							if (!rest.empty()) inst_impl.valores.push_back(rest);
-							rest.clear();
-						}
-					}
-				}
-				if (inst_impl.valores.empty())
-					err_handler.SyntaxError(348,"Faltan los valores de entrada.");
+				err_handler.SyntaxError(353,"ConEntrada fue reemplazado por VerificarSalida Alias(...) Contiene '...'.");
 			}
 			if (inst.type==IT_VERIFICARSALIDA) {
 				if (!in_test_case)
 					err_handler.SyntaxError(349,"VerificarSalida fuera de Probar.");
 				auto &inst_impl = getImpl<IT_VERIFICARSALIDA>(inst);
 				std::string rest = cadena;
-				// Check for CONTIENE keyword at the start
-				std::string rest_upper = rest;
-				bool found_contiene = false;
-				if (rest_upper.size()>=8 && rest_upper.substr(0,8)=="CONTIENE") {
-					found_contiene = true;
-					rest = rest.substr(8);
-					while (!rest.empty() && rest[0]==' ') rest.erase(0,1);
-				}
-				if (found_contiene) {
-					inst_impl.modo = "CONTIENE";
-					// Extract expected text from quotes
-					if (rest.size()>=2 && rest[0]=='\'') {
-						rest.erase(0,1);
-						auto eq = rest.find('\'');
-						if (eq!=std::string::npos)
-							inst_impl.esperado = rest.substr(0,eq);
-						else
-							inst_impl.esperado = rest;
-					} else {
-						inst_impl.esperado = rest;
-					}
-					if (inst_impl.esperado.empty())
-						err_handler.SyntaxError(350,"Falta el texto esperado.");
+				int p = 0;
+				inst_impl.alias = NextToken(rest,p);
+				while (p<(int)rest.size() && rest[p]==' ') p++;
+				if (inst_impl.alias.empty() || p>=(int)rest.size() || rest[p]!='(') {
+					err_handler.SyntaxError(354,"Se esperaba Alias(...) despues de VerificarSalida.");
 				} else {
-					err_handler.SyntaxError(351,"Se esperaba Contiene despues de VerificarSalida.");
+					int p_args_end = PSeudoFind(rest,')',p+1);
+					if (p_args_end==-1) {
+						err_handler.SyntaxError(354,"Se esperaba Alias(...) despues de VerificarSalida.");
+					} else {
+						std::string raw_args = rest.substr(p+1,p_args_end-p-1);
+						Trim(raw_args);
+						inst_impl.argumentos.clear();
+						if (!raw_args.empty()) {
+							inst_impl.argumentos = splitArgsList(raw_args);
+							for (std::string &arg : inst_impl.argumentos) {
+								Trim(arg);
+								if (arg.empty())
+									err_handler.SyntaxError(354,"Se esperaba Alias(...) despues de VerificarSalida.");
+								else if (this_instruction_is_ok())
+									EvaluarSC(rt,arg);
+							}
+						}
+
+						rest = rest.substr(p_args_end+1);
+						while (!rest.empty() && rest[0]==' ') rest.erase(0,1);
+						if (rest.size()>=8 && rest.substr(0,8)=="CONTIENE") {
+							inst_impl.modo = "CONTIENE";
+							rest = rest.substr(8);
+							while (!rest.empty() && rest[0]==' ') rest.erase(0,1);
+							if (rest.size()>=2 && rest[0]=='\'') {
+								rest.erase(0,1);
+								auto eq = rest.find('\'');
+								if (eq!=std::string::npos)
+									inst_impl.esperado = rest.substr(0,eq);
+								else
+									inst_impl.esperado = rest;
+							} else {
+								inst_impl.esperado = rest;
+							}
+							if (inst_impl.esperado.empty())
+								err_handler.SyntaxError(350,"Falta el texto esperado.");
+						} else {
+							err_handler.SyntaxError(351,"Se esperaba Contiene despues de VerificarSalida.");
+						}
+
+						if (this_instruction_is_ok() && !test_runner.imports.count(inst_impl.alias))
+							err_handler.SyntaxError(355,"No existe ningun Importar con el alias ("+inst_impl.alias+").");
+					}
 				}
 			}
 			if (inst.type==IT_SINO) {
@@ -1657,6 +1647,11 @@ bool SynCheck(RunTime &rt) {
 			while (!rest.empty() && rest[0]==' ') rest.erase(0,1);
 			std::string alias = rest;
 			if (alias.empty() || archivo.empty()) continue;
+			if (test_runner.imports.count(alias)) {
+				Inter.SetLocation(programa[i].loc);
+				err_handler.SyntaxError(356,"Ya existe un archivo importado con el alias: " + alias);
+				continue;
+			}
 
 			// Resolve path relative to test file directory
 			std::string filepath = test_file_dir + archivo;

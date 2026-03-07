@@ -568,10 +568,6 @@ void Ejecutar(RunTime &rt, int LineStart, int LineEnd) {
 				cout << endl << "=== " << inst_impl.nombre << " ===" << endl;
 				test_runner.suites.push_back({inst_impl.nombre, {}});
 				test_runner.current_suite = &test_runner.suites.back();
-				if (test_runner.imports.count(inst_impl.nombre))
-					test_runner.current_suite_alias = inst_impl.nombre;
-				else
-					test_runner.current_suite_alias.clear();
 				int suite_passed = 0, suite_failed = 0;
 				Ejecutar(rt, line+1, inst_impl.fin-1);
 				for (const auto &r : test_runner.current_suite->resultados) {
@@ -620,69 +616,58 @@ void Ejecutar(RunTime &rt, int LineStart, int LineEnd) {
 			case IT_IMPORTAR: break; // Already processed at parse time
 
 			// ------------------- CONENTRADA --------------------- //
-			case IT_CONENTRADA: {
-				auto &inst_impl = getImpl<IT_CONENTRADA>(inst);
-				for (const auto &val : inst_impl.valores)
-					test_runner.pending_inputs.push(val);
-			} break;
+			case IT_CONENTRADA:
+				break;
 
 			// ------------------- VERIFICARSALIDA --------------------- //
 			case IT_VERIFICARSALIDA: {
 				auto &inst_impl = getImpl<IT_VERIFICARSALIDA>(inst);
-				// Run the imported program if not already run in this test case
-				if (!test_runner.has_run_imported && !test_runner.current_suite_alias.empty()) {
-					auto it = test_runner.imports.find(test_runner.current_suite_alias);
-					if (it != test_runner.imports.end()) {
-						RunTime &imp_rt = *it->second->rt;
-						const Funcion *imp_main = imp_rt.funcs.GetMainFunc();
-
-						// Save global state
-						Memoria *saved_memoria = memoria;
-						std::queue<std::string> saved_predef_input = predef_input;
-						bool saved_noinput = noinput;
-						std::streambuf *saved_cout_buf = cout.rdbuf();
-
-						// Setup inputs
-						while (!predef_input.empty()) predef_input.pop();
-						while (!test_runner.pending_inputs.empty()) {
-							predef_input.push(test_runner.pending_inputs.front());
-							test_runner.pending_inputs.pop();
-						}
-						noinput = true;
-
-						// Redirect cout to capture output
-						std::stringstream captured;
-						cout.rdbuf(captured.rdbuf());
-
-						// Setup fresh memory and reset imported subs
-						Memoria imp_memoria(nullptr);
-						memoria = &imp_memoria;
-						for (auto &pf : imp_rt.funcs.GetAllSubs())
-							pf.second->memoria->FakeReset();
-
-						// Execute imported main
-						Ejecutar(imp_rt, imp_main->line_start);
-
-						// Capture output and restore globals
-						cout.rdbuf(saved_cout_buf);
-						test_runner.captured_output = captured.str();
-						memoria = saved_memoria;
-						predef_input = saved_predef_input;
-						noinput = saved_noinput;
-
-						test_runner.has_run_imported = true;
-					}
+				auto it = test_runner.imports.find(inst_impl.alias);
+				if (it == test_runner.imports.end()) {
+					test_runner.current_test_failed = true;
+					test_runner.current_test_fail_msg = "No existe ningun Importar con el alias " + inst_impl.alias;
+					break;
 				}
-				// Check assertion
+
+				RunTime &imp_rt = *it->second->rt;
+				const Funcion *imp_main = imp_rt.funcs.GetMainFunc();
+
+				Memoria *saved_memoria = memoria;
+				std::queue<std::string> saved_predef_input = predef_input;
+				bool saved_noinput = noinput;
+				std::streambuf *saved_cout_buf = cout.rdbuf();
+
+				while (!predef_input.empty()) predef_input.pop();
+				for (const auto &arg_expr : inst_impl.argumentos) {
+					DataValue arg_value = Evaluar(rt,arg_expr);
+					predef_input.push(arg_value.GetForUser());
+				}
+				noinput = true;
+
+				std::stringstream captured;
+				cout.rdbuf(captured.rdbuf());
+
+				Memoria imp_memoria(nullptr);
+				memoria = &imp_memoria;
+				for (auto &pf : imp_rt.funcs.GetAllSubs())
+					pf.second->memoria->FakeReset();
+
+				Ejecutar(imp_rt, imp_main->line_start);
+
+				cout.rdbuf(saved_cout_buf);
+				std::string captured_output = captured.str();
+				memoria = saved_memoria;
+				predef_input = saved_predef_input;
+				noinput = saved_noinput;
+
 				if (inst_impl.modo == "CONTIENE") {
-					// Case-insensitive search: uppercase both
-					std::string output_upper = test_runner.captured_output;
+					std::string output_upper = captured_output;
 					std::string expected_upper = inst_impl.esperado;
 					for (char &c : output_upper) c = toupper((unsigned char)c);
 					for (char &c : expected_upper) c = toupper((unsigned char)c);
 					if (output_upper.find(expected_upper) == std::string::npos) {
 						test_runner.current_test_failed = true;
-						test_runner.current_test_fail_msg = "Se esperaba que la salida contenga \"" + inst_impl.esperado + "\"";
+						test_runner.current_test_fail_msg = "Se esperaba que la salida de " + inst_impl.alias + " contenga \"" + inst_impl.esperado + "\"";
 					}
 				}
 			} break;

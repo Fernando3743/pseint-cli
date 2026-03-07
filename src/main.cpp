@@ -28,7 +28,7 @@ void on_signal(int s) {
 void print_help() {
 	cout << "pseint-cli - PSeInt pseudocode interpreter" << endl;
 	cout << endl;
-	cout << "Usage: pseint-cli <file.psc> [options]" << endl;
+	cout << "Usage: pseint-cli <file.psc|file.test.psc> [options]" << endl;
 	cout << endl;
 	cout << "Options:" << endl;
 	cout << "  --help, -h          Show this help message" << endl;
@@ -144,6 +144,13 @@ int main(int argc, char* argv[]) {
 
 	// Syntax check
 	if (check) SynCheck(rt);
+	if (check && err_handler.IsOk() && test_mode) {
+		string filepath(filename);
+		if (filepath.size() < 9 || filepath.substr(filepath.size() - 9) != ".test.psc") {
+			Inter.SetLocation({1,1});
+			err_handler.SyntaxError(358,"Los archivos de pruebas deben terminar en .test.psc.");
+		}
+	}
 
 	// Execute
 	if (err_handler.IsOk()) {

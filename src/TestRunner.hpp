@@ -4,7 +4,6 @@
 #include <vector>
 #include <map>
 #include <memory>
-#include <queue>
 #include "RunTime.hpp"
 
 struct ImportedProgram {
@@ -35,23 +34,12 @@ struct TestRunnerState {
 	// Import registry
 	std::map<std::string, std::unique_ptr<ImportedProgram>> imports;
 
-	// Per-test-case integration test state
-	std::queue<std::string> pending_inputs;
-	bool has_run_imported = false;
-	std::string captured_output;
-	std::string current_suite_alias;  // empty if not an import-bound suite
-
 	void ResetTestCase() {
-		while (!pending_inputs.empty()) pending_inputs.pop();
-		has_run_imported = false;
-		captured_output.clear();
 	}
 
 	void Reset() {
 		suites.clear(); current_suite=nullptr; total_passed=total_failed=0;
 		imports.clear();
-		ResetTestCase();
-		current_suite_alias.clear();
 	}
 };
 
