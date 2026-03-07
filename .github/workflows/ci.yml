@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: Linux
+          - os: macos-latest
+            name: macOS
+          - os: windows-latest
+            name: Windows
+    runs-on: ${{ matrix.os }}
+    name: Build (${{ matrix.name }})
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build (Unix)
+        if: runner.os != 'Windows'
+        run: make
+
+      - name: Build (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: |
+          CXX=g++ make
+
+      - name: Run example
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            ./pseint-cli.exe examples/hola_mundo.psc
+          else
+            ./pseint-cli examples/hola_mundo.psc
+          fi
+
+      - name: Run tests
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            BIN=./pseint-cli.exe
+          else
+            BIN=./pseint-cli
+          fi
+          $BIN examples/test_factorial.psc
+          $BIN examples/test_suma.psc
+          $BIN examples/test_importar.psc
